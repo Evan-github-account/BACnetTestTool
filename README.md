@@ -3,6 +3,8 @@
 This is an **unofficial tool** for BACnet/IP device discovery, property read/write, trend monitoring,
 and BTL conformance pre-testing. It is not an official BTL testing tool or a substitute for formal BTL certification.
 
+![Main window: connection settings, Who-Is / Who-Has discovery and the log](docs/images/screenshot.png)
+
 ## 1. Installation and Startup
 
 1. Install Python 3.9 or later on Windows (3.12 recommended), including tkinter, and add Python to PATH.
