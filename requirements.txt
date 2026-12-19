@@ -1,0 +1,5 @@
+# Mirrors REQUIREMENTS in check_env.py (run_bacnet_tool.bat installs these into .venv)
+# Python >= 3.9 (tested with 3.12)
+bacpypes3==0.1.0
+matplotlib==3.10.8
+python-docx==1.2.0

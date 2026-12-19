@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Build / packaging output
+dist/
+build/
+*.spec.bak
+
+# Logs
+*.log
+logs/
+app_log.txt
+setup_log.txt
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Files over GitHub's 100MB limit
+*.pt
+*.mp4
+ffmpeg.exe
+
+# C# / PlatformIO
+bin/
+obj/
+.pio/
