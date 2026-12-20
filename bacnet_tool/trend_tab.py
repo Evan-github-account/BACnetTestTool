@@ -29,10 +29,10 @@ try:
 except ImportError:  # pragma: no cover - UI shows a message instead
     HAS_MPL = False
 
-from bacnet_client import logger
+from bacnet_tool.client import logger
 
 if TYPE_CHECKING:
-    from bacnet_ui import BACnetUI
+    from bacnet_tool.app import BACnetUI
 
 # reference categorical palette (light mode), fixed order - never cycled
 SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -218,7 +218,7 @@ class TrendTab:
         chart = ttk.Frame(body)
         body.add(chart, weight=4)
         if HAS_MPL:
-            matplotlib.rcParams["font.sans-serif"] = ["Microsoft JhengHei", "Microsoft YaHei", "DejaVu Sans"]
+            matplotlib.rcParams["font.sans-serif"] = ["Segoe UI", "DejaVu Sans"]
             matplotlib.rcParams["axes.unicode_minus"] = False
             self.fig = Figure(figsize=(8, 4), dpi=100, facecolor=SURFACE)
             self.canvas = FigureCanvasTkAgg(self.fig, master=chart)

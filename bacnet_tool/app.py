@@ -1,10 +1,9 @@
 """BACnet test tool GUI (tkinter).
 
 Features: Who-Is / Who-Has / ReadProperty / WriteProperty (incl. proprietary
-properties) / DeviceCommunicationControl / objectList browser / trend polling /
-BTL conformance pre-test with Wireshark capture and Word reports (conformance/ package).
+properties) / DeviceCommunicationControl / objectList browser / trend polling.
 
-Run:  python bacnet_ui.py   (or double-click run_bacnet_tool.bat)
+Run:  python -m bacnet_tool   (or double-click run_bacnet_tool.bat)
 
 The BACnet asyncio event loop runs in a background thread and hands results
 to the UI through a queue, so the UI never freezes while waiting for devices.
@@ -22,7 +21,8 @@ from typing import Any, Callable, Coroutine, Optional
 
 from bacpypes3.primitivedata import ObjectIdentifier
 
-from bacnet_client import (
+from bacnet_tool import __author__, __version__
+from bacnet_tool.client import (
     DCC_ENABLE_VALUES,
     DEFAULT_BACNET_PORT,
     LOCAL_ADDRESS,
@@ -31,21 +31,18 @@ from bacnet_client import (
     create_bacnet_app,
     logger,
 )
-from conformance import __author__, __version__
-from conformance.tab import ConformanceTab
-from rw_tab import RWTab, error_text
-from trend_tab import TrendTab
-from ui_common import OBJECT_TYPES, optional_int, parse_object_type
+from bacnet_tool.common import OBJECT_TYPES, optional_int, parse_object_type
+from bacnet_tool.rw_tab import RWTab, error_text
+from bacnet_tool.trend_tab import TrendTab
 
 # --------------------------------------------------------------------------- #
 # helpers
 # --------------------------------------------------------------------------- #
 
-
 ASSETS = Path(__file__).resolve().parent / "assets"
-LOGO_FILE = ASSETS / "logo.png"
-MARK_FILE = ASSETS / "mark.png"
-ICON_FILE = ASSETS / "app.ico"
+LOGO_FILE = ASSETS / "logo.png"  # BACnet logo in the title bar
+MARK_FILE = ASSETS / "mark.png"  # window icon
+ICON_FILE = ASSETS / "app.ico"  # window / taskbar icon
 
 
 def ms_text(value: Optional[float]) -> str:
@@ -140,7 +137,6 @@ class BACnetUI:
         self.rw = RWTab(self, self.notebook)
         self._build_dcc_tab()
         self.trend = TrendTab(self, self.notebook, OBJECT_TYPES, parse_object_type)
-        self.conformance = ConformanceTab(self, self.notebook)
         self._build_log_pane(body)
 
         self._set_connected(False)
@@ -162,7 +158,7 @@ class BACnetUI:
             pass  # cosmetic only
 
     def _load_logo(self, height: int) -> Optional[tk.PhotoImage]:
-        """Delta logo scaled to ``height`` px (Pillow for smooth scaling if present)."""
+        """BACnet logo scaled to ``height`` px (Pillow for smooth scaling if present)."""
         if not LOGO_FILE.is_file():
             return None
         try:
@@ -178,18 +174,17 @@ class BACnetUI:
             return None
 
     def _build_header(self) -> None:
-        """White brand bar on top: Delta logo + tool name."""
+        """White title bar on top: BACnet logo, tool name, author and version."""
         # 100% display scaling -> tk scaling 1.333; keep the logo ~34 logical px high
         factor = float(self.root.tk.call("tk", "scaling")) / (96 / 72)
         self._logo_image = self._load_logo(round(34 * factor))
-        if self._logo_image is None:
-            return
         bar = tk.Frame(self.root, bg="#ffffff")
         bar.pack(fill=tk.X)
-        tk.Label(bar, image=self._logo_image, bg="#ffffff", bd=0).pack(side=tk.LEFT, padx=(14, 10), pady=8)
+        if self._logo_image is not None:
+            tk.Label(bar, image=self._logo_image, bg="#ffffff", bd=0).pack(side=tk.LEFT, padx=(14, 10), pady=8)
         tk.Label(
             bar, text="BACnet Test Tool", bg="#ffffff", fg="#191919", font=("Segoe UI", 15, "bold")
-        ).pack(side=tk.LEFT, pady=8)
+        ).pack(side=tk.LEFT, padx=(0 if self._logo_image is not None else 14, 0), pady=8)
         tk.Label(
             bar,
             text=f"Author: {__author__}    Version: {__version__}",
@@ -379,7 +374,6 @@ class BACnetUI:
         self.btn_stop.configure(state=tk.NORMAL if connected else tk.DISABLED)
         self.rw.set_connected(connected)
         self.trend.set_connected(connected)
-        self.conformance.set_connected(connected)
         if connected:
             self.status.configure(text=f"● Connected {self.connection_config[0]}", foreground="green")
         else:
@@ -481,10 +475,6 @@ class BACnetUI:
         self.run_async(start(), done)
 
     def on_stop(self) -> None:
-        if self.conformance.runner is not None:
-            self.conformance.runner.stop()
-            messagebox.showwarning("Test running", "The test is stopping. Wait for restoration to finish before disconnecting.")
-            return
         client, self.client = self.client, None
         self.connection_config = None
         if client is not None:
@@ -497,10 +487,6 @@ class BACnetUI:
 
     def on_close(self) -> None:
         self.trend.stop_polling()
-        if self.conformance.runner is not None:
-            if messagebox.askyesno("Test running", "Stop the test? Wait for restoration to finish before closing."):
-                self.conformance.runner.stop()
-            return
         if self.client is not None:
             try:
                 self.runner.submit(self._close_client(self.client)).result(timeout=2)
@@ -666,10 +652,10 @@ class BACnetUI:
 
 
 def main() -> None:
-    try:  # own taskbar identity, so Windows shows the Delta icon instead of Python's
+    try:  # own taskbar identity, so Windows shows the tool's icon instead of Python's
         import ctypes
 
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Delta.BACnetTestTool")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BACnetTestTool")
     except Exception:
         pass
     try:  # crisp fonts on high-DPI Windows displays

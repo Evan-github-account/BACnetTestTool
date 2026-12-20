@@ -59,7 +59,7 @@ if errorlevel 1 (
 
 rem ---- 4. check versions inside the venv, install what is missing ----
 :check
-"%VPY%" check_env.py
+"%VPY%" scripts\check_env.py
 set "RC=%errorlevel%"
 if "%RC%"=="2" goto :install
 if "%RC%"=="3" goto :install
@@ -68,9 +68,9 @@ goto :start
 :install
 echo.
 echo Installing packages into .venv ...
-"%VPY%" check_env.py --install
+"%VPY%" scripts\check_env.py --install
 echo.
-"%VPY%" check_env.py
+"%VPY%" scripts\check_env.py
 set "RC=%errorlevel%"
 if "%RC%"=="2" goto :failed
 
@@ -79,11 +79,11 @@ rem ---- 5. start -----------------------------------------------------
 if /I "%~1"=="debug" (
     echo.
     echo Debug mode: close the UI window to quit.
-    "%VPY%" bacnet_ui.py
+    "%VPY%" -m bacnet_tool
     pause
     exit /b 0
 )
-"%VPY%" check_env.py --launch --wait
+"%VPY%" scripts\check_env.py --launch --wait
 exit /b 0
 
 :failed

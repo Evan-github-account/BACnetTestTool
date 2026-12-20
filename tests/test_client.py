@@ -8,7 +8,7 @@ from bacpypes3.apdu import IAmRequest
 from bacpypes3.local.device import DeviceObject
 from bacpypes3.pdu import Address
 
-from bacnet_client import BACnetClient, CustomBACnetApp, create_bacnet_app
+from bacnet_tool.client import BACnetClient, CustomBACnetApp, create_bacnet_app
 
 
 I_AM = bytes.fromhex("810b001401001000c4020000002205c4910021a0")
@@ -66,7 +66,7 @@ class ClientReceiveTests(unittest.IsolatedAsyncioTestCase):
             except asyncio.CancelledError:
                 return transport, MagicMock()
 
-        with patch("bacnet_client._ClientDatagramServer.retrying_create_datagram_endpoint",
+        with patch("bacnet_tool.client._ClientDatagramServer.retrying_create_datagram_endpoint",
                    new=late_endpoint):
             app = CustomBACnetApp(
                 DeviceObject(objectIdentifier=("device", 599), objectName="test"),
@@ -97,7 +97,7 @@ class ClientReceiveTests(unittest.IsolatedAsyncioTestCase):
             entered.set()
             await asyncio.Future()
 
-        with patch("bacnet_client._ClientDatagramServer.retrying_create_datagram_endpoint",
+        with patch("bacnet_tool.client._ClientDatagramServer.retrying_create_datagram_endpoint",
                    new=hold):
             creation = asyncio.create_task(create_bacnet_app(local_address="127.0.0.1:0"))
             await entered.wait()

@@ -23,11 +23,11 @@ from bacpypes3.constructeddata import Choice, Sequence
 from bacpypes3.primitivedata import (Atomic, BitString, Boolean, CharacterString, Enumerated, ObjectIdentifier,
                                      OctetString)
 
-from bacnet_client import logger
-from ui_common import OBJECT_TYPES, PROPERTIES, parse_object_type, parse_value
+from bacnet_tool.client import logger
+from bacnet_tool.common import OBJECT_TYPES, PROPERTIES, parse_object_type, parse_value
 
 if TYPE_CHECKING:
-    from bacnet_ui import BACnetUI
+    from bacnet_tool.app import BACnetUI
 
 WILDCARD_DEVICE = 4194303  # "the device I am talking to" (Clause 15.5.2)
 ERROR_FG = "#c00000"

@@ -1,6 +1,8 @@
+# Copy the project (without .venv, caches, builds and logs) to release\BACnetTestTool-source-<version> and a ZIP.
+# Run from the project root:  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\export_source.ps1
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
-$versionFile = Join-Path $root 'conformance\__init__.py'
+$root = Split-Path -Parent $PSScriptRoot  # project root
+$versionFile = Join-Path $root 'bacnet_tool\__init__.py'
 $versionLine = Get-Content -LiteralPath $versionFile | Where-Object { $_ -match '^__version__ = "([^"]+)"$' }
 if (-not $versionLine -or $versionLine.Count -gt 1) {
     throw 'Unable to determine the tool version.'
@@ -17,29 +19,13 @@ while ((Test-Path -LiteralPath $destination) -or (Test-Path -LiteralPath "$desti
     $number++
 }
 
-$rootFiles = @(
-    'bacnet_client.py', 'bacnet_ui.py', 'check_env.py', 'rw_tab.py', 'trend_tab.py',
-    'ui_common.py', 'requirements.txt', 'run_bacnet_tool.bat', 'build_windows.bat',
-    'export_source.ps1', 'CHANGELOG.md', 'README.md'
-)
-foreach ($required in @(
-    'conformance\checklists\Test Specification (BTL Functionality Checklist-27.0).docx',
-    'conformance\templates\Delta Template.docx',
-    'assets\logo.png', 'assets\mark.png', 'assets\app.ico'
-)) {
-    if (-not (Test-Path -LiteralPath (Join-Path $root $required) -PathType Leaf)) {
-        throw "Required file not found: $required"
-    }
-}
+$rootFiles = @('run_bacnet_tool.bat', 'requirements.txt', 'README.md', '.gitignore')
 $files = @($rootFiles | ForEach-Object { Join-Path $root $_ })
-foreach ($directory in @('assets', 'conformance')) {
-    $files += Get-ChildItem -LiteralPath (Join-Path $root $directory) -File |
-        Where-Object { $_.Extension -in @('.py', '.bat', '.md', '.png', '.ico') } |
-        Select-Object -ExpandProperty FullName
-}
-foreach ($directory in @('conformance\checklists', 'conformance\templates')) {
-    $files += Get-ChildItem -LiteralPath (Join-Path $root $directory) -File -Filter '*.docx' |
-        Where-Object { -not $_.Name.StartsWith('~$') } |
+# CHANGELOG.md is kept locally only (not in git); include it when present
+$changelog = Join-Path $root 'CHANGELOG.md'
+if (Test-Path -LiteralPath $changelog -PathType Leaf) { $files += $changelog }
+foreach ($entry in @(@('bacnet_tool', '*.py'), @('bacnet_tool\assets', '*.*'), @('scripts', '*.*'), @('tests', '*.py'), @('docs\images', '*.png'))) {
+    $files += Get-ChildItem -LiteralPath (Join-Path $root $entry[0]) -File -Filter $entry[1] |
         Select-Object -ExpandProperty FullName
 }
 foreach ($file in $files) {

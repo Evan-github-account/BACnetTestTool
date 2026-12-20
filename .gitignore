@@ -32,3 +32,7 @@ ffmpeg.exe
 bin/
 obj/
 .pio/
+release/
+
+# Kept locally only
+CHANGELOG.md

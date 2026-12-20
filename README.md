@@ -1,7 +1,26 @@
 # BACnet Test Tool User Manual
 
-This is an **unofficial tool** for BACnet/IP device discovery, property read/write, trend monitoring,
-and BTL conformance pre-testing. It is not an official BTL testing tool or a substitute for formal BTL certification.
+This is an **unofficial tool** for BACnet/IP device discovery, property read/write,
+DeviceCommunicationControl and trend monitoring.
+
+## Supported Device Profile: B-ASC
+
+The tool covers the services of the **B-ASC (BACnet Application Specific Controller)** device profile
+(ASHRAE 135, Annex L). A B-ASC device must support the five BIBBs below as the server (B side);
+the tool is the client (A side) that sends each request and shows the device's reply.
+
+| BIBB (device, B side) | BACnet service | Where in the tool |
+|---|---|---|
+| DS-RP-B  Data Sharing - ReadProperty | ReadProperty | **Read / Write Property**: object list, property table, **Refresh**, **Other property**; **Trend (Polling)** |
+| DS-WP-B  Data Sharing - WriteProperty | WriteProperty (with priority, and relinquish) | **Read / Write Property**: edit a value, **Relinquish** |
+| DM-DDB-B  Dynamic Device Binding | Who-Is / I-Am | **Discovery**: **Send Who-Is** |
+| DM-DOB-B  Dynamic Object Binding | Who-Has / I-Have | **Discovery**: **Send Who-Has** (by object name or object ID) |
+| DM-DCC-B  DeviceCommunicationControl | DeviceCommunicationControl | **DeviceCommunicationControl**: **Send DCC** (enable / disable / disable initiation, duration, password) |
+
+The tool also uses ReadPropertyMultiple to read a whole object faster. B-ASC does not require it: when the device
+rejects ReadPropertyMultiple, the tool falls back to ReadProperty, so B-ASC devices without it work normally.
+
+This is a functional check of these services, not a BTL test or certification of the device.
 
 ![Main window: connection settings, Who-Is / Who-Has discovery and the log](docs/images/screenshot.png)
 
@@ -9,17 +28,9 @@ and BTL conformance pre-testing. It is not an official BTL testing tool or a sub
 
 1. Install Python 3.9 or later on Windows (3.12 recommended), including tkinter, and add Python to PATH.
 2. Double-click `run_bacnet_tool.bat`. On first launch, it creates `.venv` and downloads the required packages.
-3. Install Wireshark and Npcap separately to capture network traffic.
-4. Optional: install LibreOffice (free) to convert the reports to PDF with the **Word → PDF** button. Microsoft Word is not needed.
-   - Command Prompt: `winget install TheDocumentFoundation.LibreOffice`
-   - Or download it from https://www.libreoffice.org/download/
-   - For a non-default install folder, set `BACNET_SOFFICE` to the full path of `soffice.exe`.
-
-   The startup check shows `[WARN] LibreOffice not installed` when it is missing; the tool still runs and the
-   reports stay in Word (.docx) format.
 
 If startup fails, run `run_bacnet_tool.bat debug` in Command Prompt to view errors.
-The author and tool version appear at the upper right of the window. See `CHANGELOG.md` for changes.
+The author and tool version appear at the upper right of the window.
 
 ## 2. Connection Setup
 
@@ -66,72 +77,51 @@ Up to 8 points can be added. Set the Interval in milliseconds and the display Wi
 The table shows current, minimum, maximum, and average values, sample counts, and failures.
 Use **Export CSV** to export the data or **Clear data** to clear the current data.
 
-## 7. Conformance Test
-
-**Important: Tests write device properties and may send DCC DISABLE. The tool attempts to restore settings, but restoration is not guaranteed if a test is interrupted or the device stops responding. Use an isolated test environment and ensure the device can be safely restored.**
-
-Before each intentional write, the tool records the relevant original value in the run's `safety_backups\safety_backup*.json`.
-Occupied priority slots are not overwritten. Restoration is checked by reading the value back; if it cannot be
-confirmed, subsequent tests stop and a safety warning identifies the affected values. If an Out_Of_Service
-value is left active to avoid reconnecting an unverified Present_Value, inspect both before restoring them manually.
-These backups are per-write recovery records, not a complete device configuration backup.
-
-On later runs, unresolved records for the same target in the same report directory require manual inspection and
-confirmation before proceeding. An abrupt shutdown may leave records marked `pending`; check the device even if
-the application cannot determine whether a write happened. DCC's original communication state cannot be read;
-the tool sends ENABLE and verifies communication, but cannot restore an unknown previous DCC state.
-
-1. Configure Connection, click **Start**, and open **Conformance Test (BTL)**.
-2. The default checklist loads automatically. Click **Browse** to select another BTL checklist `.docx`. Items marked X / XX select their corresponding test cases.
-3. Select a Capture interface (`auto` chooses an interface based on the target IP) and confirm **Tested by**. It defaults to the tool author and can be edited.
-4. Review the selected test cases and DCC modes, then click **Run selected tests** and confirm the warning. Do not use other tabs during the test.
-5. After completion, click **Open report folder** to view the results. Double-click a test case with a capture file to open it in Wireshark.
-   PDFs are not created automatically. With LibreOffice installed, click **Word → PDF** to convert every Word
-   document under the Output folder (a progress bar shows the current file and the estimated remaining time); documents whose PDF is already up to date are skipped.
-6. To rerun cases, select them, click **Re-run into report...**, and choose an earlier report folder containing `results.json`.
-   **Select FAIL / ERROR / INCOMPLETE / SKIP** selects matching results from the current session; TC-00 is always included.
-
-Merged reports retain a PASS and its evidence from the original run or any completed re-run; all later
-attempts remain in the history. Safety restoration is evaluated independently: a later verified restoration
-of the same original state can mark an earlier record RECOVERED, but a new unresolved write still warns.
-Summary shows recovery counts; Evidence retains the backup references without modifying original backups.
-
-In the GUI, after a run ends with failed or errored test cases, the tool restarts the BACnet client and retries
-those cases once, including the TC-00 prerequisite. Results are merged into the original report folder;
-previous results and retry details remain in `results.json` and the report's Re-runs section. The retry does not
-repeat automatically if it also fails. No automatic retry is attempted after a user stop or if restoration
-is unverified or a safety backup is unresolved. Client restart does not fix filesystem permission errors.
-The command-line runner does not automatically retry.
-
-The default output location is `reports\<date_time>`:
-
-| File | Contents |
-|---|---|
-| `01_Test_Specification.docx` | Test scope and checklist mappings |
-| `01a_BTL_Checklist.docx` | Copy of the loaded checklist |
-| `02_Test_Procedure.docx` | Test environment, cases, and steps |
-| `03_Test_Summary_Report.docx` | Checklist and test case results |
-| `04_Test_Logs_Evidence.docx` | Test logs and evidence |
-| `safety_backups\safety_backup*.json` | Original values and restoration status for writes and DCC operations |
-| `results.json`, `pcap`, `screenshots`, `logs` | Raw results and available evidence |
-
-Supported items without an automated test are marked **MANUAL**; mapped items not executed are marked **NOT RUN**.
-If packet capture is unavailable, review the warnings in the application and reports; missing packet evidence should not be treated as complete verification.
-The summary counts supported checklist items with no executed test separately; untested or skipped items do not
-change the overall result. Missing required evidence or no completed test yields **INCOMPLETE**; an actual failure
-or unverified restoration takes precedence as **FAIL**.
-See `conformance\README.md` for detailed test cases and command-line usage.
-
-## 8. Copying and Updating
+## 7. Copying and Updating
 
 Run the following command in the project root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\export_source.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\export_source.ps1
 ```
 
 The export creates a `release\BACnetTestTool-source-<version>` folder and a matching ZIP archive.
-Copy the folder or extract the ZIP on the new computer. The export excludes `.venv`, caches, and old reports;
+Copy the folder or extract the ZIP on the new computer. The export excludes `.venv`, caches, and logs;
 the environment is recreated on first launch.
 If that version has already been exported, numbered outputs are created without overwriting existing files.
 Run the export again after making changes.
+
+## 8. Building a Windows Program
+
+`scripts\build_windows.bat` packs the tool with PyInstaller into `dist\BACnetTestTool\BACnetTestTool.exe`,
+so it runs on computers without Python. Run `run_bacnet_tool.bat` once first to create `.venv`.
+Distribute the whole `dist\BACnetTestTool` folder, not only the EXE.
+
+## 9. Tests
+
+The client tests run from the project root:
+
+```
+.venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
+## 10. Project Layout
+
+```
+run_bacnet_tool.bat      start the tool (creates .venv on first launch)
+requirements.txt         Python packages
+bacnet_tool/             the program (python -m bacnet_tool)
+    app.py               main window: connection, Discovery, DCC and Log
+    rw_tab.py            Read / Write Property tab
+    trend_tab.py         Trend (Polling) tab
+    client.py            BACnet/IP client built on bacpypes3
+    common.py            object types, property names and value parsing
+    __init__.py          version and author
+    assets/              BACnet logo and window icon
+scripts/
+    check_env.py         environment check, package install and launch (used by run_bacnet_tool.bat)
+    build_windows.bat    build a Windows program with PyInstaller
+    export_source.ps1    copy the project to release\ as a folder and ZIP
+tests/                   client tests
+docs/images/             README screenshot
+```

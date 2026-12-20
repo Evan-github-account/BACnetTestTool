@@ -1,9 +1,9 @@
 """BACnet Test Tool environment check / install / launch.
 
-    python check_env.py             check (exit 0=OK, 1=warnings only, 2=required item failed,
+    python scripts/check_env.py             check (exit 0=OK, 1=warnings only, 2=required item failed,
                                     3=only optional packages missing)
-    python check_env.py --install   install / update packages that do not match
-    python check_env.py --launch    start the UI with pythonw (no console window)
+    python scripts/check_env.py --install   install / update packages that do not match
+    python scripts/check_env.py --launch    start the UI with pythonw (no console window)
                                     add --wait to return only when the UI is closed
 
 Version requirements live in REQUIREMENTS below; requirements.txt mirrors them.
@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent  # project root
 
 # ---------------------------------------------------------------- requirements
 PYTHON_MIN = (3, 9)
@@ -25,18 +25,15 @@ PYTHON_TESTED = "3.12"
 
 REQUIREMENTS = [
     # name, import name, minimum, tested, required, pip spec (tested), fallback spec
-    # bacnet_client uses bacpypes3 internals, so the minimum is the tested version.
+    # bacnet_tool.client uses bacpypes3 internals, so the minimum is the tested version.
     ("bacpypes3", "bacpypes3", "0.1.0", "0.1.0", True, "bacpypes3==0.1.0", None),
     # only the trend tab needs it; falls back to >= minimum when the tested version has no wheel
     ("matplotlib", "matplotlib", "3.5", "3.10.8", False, "matplotlib==3.10.8", "matplotlib>=3.5"),
-    # only the conformance tab needs it (Word test documents)
-    ("python-docx", "docx", "1.1", "1.2.0", False, "python-docx==1.2.0", "python-docx>=1.1"),
 ]
 
-PROJECT_FILES = ["bacnet_ui.py", "bacnet_client.py", "rw_tab.py", "trend_tab.py", "ui_common.py",
-                 "conformance/__init__.py", "conformance/tab.py", "conformance/engine.py",
-                 "conformance/checklist.py", "conformance/wire.py", "conformance/docs_report.py"]
-ASSET_FILES = ["assets/logo.png", "assets/mark.png", "assets/app.ico"]
+PROJECT_FILES = ["bacnet_tool/__init__.py", "bacnet_tool/__main__.py", "bacnet_tool/app.py", "bacnet_tool/client.py",
+                 "bacnet_tool/common.py", "bacnet_tool/rw_tab.py", "bacnet_tool/trend_tab.py"]
+ASSET_FILES = ["bacnet_tool/assets/logo.png", "bacnet_tool/assets/mark.png", "bacnet_tool/assets/app.ico"]
 BACNET_PORT = 47808
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
@@ -104,8 +101,7 @@ def check_packages(results):
         version = installed_version(name)
         level_missing = FAIL if required else WARN
         if version is None:
-            used_by = "the conformance tab" if name == "python-docx" else "the trend tab"
-            hint = "not installed" + ("" if required else f" (only {used_by} needs it)")
+            hint = "not installed" + ("" if required else " (only the trend tab needs it)")
             results.append((level_missing, name, "-", hint))
         elif vtuple(version) < vtuple(minimum):
             results.append((level_missing, name, version, f"too old, >= {minimum} required"))
@@ -116,7 +112,7 @@ def check_packages(results):
 
 
 def check_files(results):
-    missing = [f for f in PROJECT_FILES if not (HERE / f).is_file()]
+    missing = [f for f in PROJECT_FILES if not (ROOT / f).is_file()]
     if missing:
         results.append((FAIL, "Program files", "missing: " + ", ".join(missing), "incomplete copy, copy the whole folder again"))
     else:
@@ -124,21 +120,21 @@ def check_files(results):
 
 
 def check_assets(results):
-    missing = [f for f in ASSET_FILES if not (HERE / f).is_file()]
+    missing = [f for f in ASSET_FILES if not (ROOT / f).is_file()]
     if missing:
-        results.append((WARN, "Logo assets", "missing: " + ", ".join(missing),
-                        "the UI runs without the Delta logo; rebuild with: python assets/make_assets.py"))
+        results.append((WARN, "Icon files", "missing: " + ", ".join(missing),
+                        "the tool runs without the BACnet logo and icon; copy the folder again"))
     else:
-        results.append((OK, "Logo assets", f"all {len(ASSET_FILES)} present", ""))
+        results.append((OK, "Icon files", f"all {len(ASSET_FILES)} present", ""))
 
 
 def check_import(results):
     """Import the client to catch bacpypes3 API changes early."""
     if any(r[0] == FAIL and r[1] in ("bacpypes3", "Program files") for r in results):
         return
-    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(ROOT))
     try:
-        client = importlib.import_module("bacnet_client")
+        client = importlib.import_module("bacnet_tool.client")
         from bacpypes3.app import Application
 
         needed = ["who_is", "who_has", "read_property", "read_property_multiple", "request"]
@@ -147,9 +143,9 @@ def check_import(results):
             raise ImportError("bacpypes3 lacks " + ", ".join(lacking))
         for attr in ("BACnetClient", "create_bacnet_app", "CustomBACnetApp"):
             getattr(client, attr)
-        results.append((OK, "bacnet_client import", "API compatible", ""))
+        results.append((OK, "Client import", "API compatible", ""))
     except Exception as exc:
-        results.append((FAIL, "bacnet_client import", f"{type(exc).__name__}: {exc}", "incompatible bacpypes3, run the install"))
+        results.append((FAIL, "Client import", f"{type(exc).__name__}: {exc}", "incompatible bacpypes3, run the install"))
 
 
 def check_port(results):
@@ -162,27 +158,10 @@ def check_port(results):
     except OSError:
         results.append(
             (WARN, f"UDP {BACNET_PORT}", "in use by another program",
-             "close other BACnet software (e.g. YABE) or use another port in the UI local address (e.g. .../24:47809)")
+             "close other BACnet software or use another port in the UI local address (e.g. .../24:47809)")
         )
     finally:
         sock.close()
-
-
-def check_libreoffice(results):
-    """Optional: Word -> PDF conversion of the conformance reports."""
-    sys.path.insert(0, str(HERE))
-    try:
-        from conformance.pdf_export import find_soffice
-        soffice = find_soffice()
-    except Exception:
-        soffice = None
-    if soffice:
-        results.append((OK, "LibreOffice", soffice, ""))
-    else:
-        results.append((WARN, "LibreOffice", "not installed",
-                        "Word -> PDF is unavailable (reports stay .docx). Install (free): "
-                        "winget install TheDocumentFoundation.LibreOffice  "
-                        "or https://www.libreoffice.org/download/"))
 
 
 def run_checks():
@@ -195,7 +174,6 @@ def run_checks():
     check_assets(results)
     check_import(results)
     check_port(results)
-    check_libreoffice(results)
     return results
 
 
@@ -233,7 +211,7 @@ def install() -> int:
         if version is None or vtuple(version) < vtuple(minimum):
             todo.append((spec, fallback))
     if not todo:
-        # versions look fine but bacnet_client failed to import -> reinstall tested bacpypes3
+        # versions look fine but bacnet_tool.client failed to import -> reinstall tested bacpypes3
         todo = [(r[5], r[6]) for r in REQUIREMENTS if r[4]]
     pip = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check"]
     failed = 0
@@ -257,7 +235,7 @@ def launch() -> int:
     """Start the UI without a console window; stderr goes to logs/ui_console.log."""
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     exe = str(pythonw if pythonw.is_file() else sys.executable)
-    log_dir = HERE / "logs"
+    log_dir = ROOT / "logs"
     log_dir.mkdir(exist_ok=True)
     log = open(log_dir / "ui_console.log", "a", encoding="utf-8")
     flags = 0
@@ -270,8 +248,8 @@ def launch() -> int:
         startupinfo.wShowWindow = 1  # SW_SHOWNORMAL
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     proc = subprocess.Popen(
-        [exe, str(HERE / "bacnet_ui.py")],
-        cwd=str(HERE), stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+        [exe, "-m", "bacnet_tool"],
+        cwd=str(ROOT), stdout=log, stderr=log, stdin=subprocess.DEVNULL,
         creationflags=flags, env=env, close_fds=True, startupinfo=startupinfo,
     )
     print(f"BACnet Test Tool started  (log: {log_dir / 'ui_console.log'})")
